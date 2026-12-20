@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NFC Review Card Writer — Free Tap-to-Review Card Tool</title>
+<meta name="description" content="Write Google review, WhatsApp, website or vCard links to a blank NFC card from Chrome on Android. Free, no sign-up. QR print card fallback included.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b1220">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--bg:#0b1220;--card:#131c2e;--card2:#0f1729;--line:#24314d;--text:#e8eef7;--muted:#93a4bd;--accent:#22d3ee;--accent2:#f59e0b;--green:#34d399;--red:#f87171}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+  header{padding:28px 20px 10px;text-align:center}
+  header h1{font-size:clamp(24px,5vw,38px);letter-spacing:.5px}
+  header h1 .nfc{color:var(--accent)}
+  header p{color:var(--muted);margin-top:8px;font-size:15px}
+  .wrap{max-width:880px;margin:0 auto;padding:16px 16px 60px}
+  .status{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:14px 0;font-size:14px}
+  .dot{width:12px;height:12px;border-radius:50%;background:var(--red);flex:none;box-shadow:0 0 10px var(--red)}
+  .dot.ok{background:var(--green);box-shadow:0 0 10px var(--green)}
+  .dot.warn{background:var(--accent2);box-shadow:0 0 10px var(--accent2)}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+  .step{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center;font-size:13px;color:var(--muted)}
+  .step b{display:block;font-size:22px;color:var(--accent);margin-bottom:4px}
+  .step.active{border-color:var(--accent);color:var(--text)}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin:14px 0}
+  .panel h2{font-size:18px;margin-bottom:6px}
+  .panel .sub{color:var(--muted);font-size:13px;margin-bottom:14px;line-height:1.5}
+  .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .tab{background:var(--card2);border:1px solid var(--line);color:var(--muted);padding:9px 14px;border-radius:999px;cursor:pointer;font-size:14px}
+  .tab.on{background:var(--accent);color:#04222b;border-color:var(--accent);font-weight:700}
+  label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
+  input,textarea{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:12px 14px;font-size:15px;outline:none}
+  input:focus,textarea:focus{border-color:var(--accent)}
+  textarea{min-height:110px;resize:vertical;font-family:ui-monospace,monospace;font-size:13px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.row{grid-template-columns:1fr}.steps{grid-template-columns:1fr}}
+  .preview{margin-top:14px;background:var(--card2);border:1px dashed var(--line);border-radius:10px;padding:12px 14px;font-size:13px;word-break:break-all;color:var(--accent);min-height:44px}
+  .preview span{color:var(--muted)}
+  button.big{width:100%;padding:16px;border:none;border-radius:14px;font-size:17px;font-weight:800;cursor:pointer;margin-top:16px;background:linear-gradient(135deg,var(--accent),#0ea5e9);color:#04222b}
+  button.big:disabled{opacity:.45;cursor:not-allowed}
+  button.ghost{width:100%;padding:14px;border:1px solid var(--line);border-radius:14px;font-size:15px;font-weight:700;cursor:pointer;margin-top:10px;background:var(--card2);color:var(--text)}
+  button.small{padding:9px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card2);color:var(--text);cursor:pointer;font-size:13px;margin-top:10px}
+  .msg{margin-top:14px;padding:13px 15px;border-radius:12px;font-size:14px;line-height:1.55;display:none;white-space:pre-wrap;word-break:break-word}
+  .msg.ok{display:block;background:rgba(52,211,153,.12);border:1px solid var(--green)}
+  .msg.err{display:block;background:rgba(248,113,113,.12);border:1px solid var(--red)}
+  .msg.info{display:block;background:rgba(34,211,238,.10);border:1px solid var(--accent)}
+  .tap{text-align:center;padding:10px 0 2px;display:none}
+  .tap .ring{width:92px;height:92px;margin:0 auto;border-radius:50%;border:3px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:40px;animation:pulse 1.2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,211,238,.45)}100%{box-shadow:0 0 0 26px rgba(34,211,238,0)}}
+  .tap p{color:var(--muted);font-size:14px;margin-top:10px}
+  .hidden{display:none!important}
+  ol,ul{margin:8px 0 8px 20px;color:var(--muted);font-size:14px;line-height:1.75}
+  ol b,ul b{color:var(--text)}
+  a{color:var(--accent)}
+  .cardprev{display:flex;justify-content:center;margin:16px 0}
+  .printcard{width:340px;max-width:92vw;aspect-ratio:1.586;background:linear-gradient(140deg,#0f2a44,#0b1220 60%);border:2px solid var(--accent);border-radius:18px;padding:20px;display:flex;gap:16px;align-items:center;color:#fff;box-shadow:0 18px 40px rgba(0,0,0,.5)}
+  .printcard .qr{background:#fff;border-radius:10px;padding:6px;flex:none}
+  .printcard .qr canvas,.printcard .qr img{display:block;width:118px;height:118px}
+  .printcard h3{font-size:19px;line-height:1.25}
+  .printcard p{font-size:12.5px;color:#bfe9f5;margin-top:6px;line-height:1.5}
+  .printcard .stars{color:var(--accent2);font-size:17px;letter-spacing:2px;margin-top:6px}
+  footer{text-align:center;color:var(--muted);font-size:13px;padding:10px 20px 40px;line-height:1.7}
+  @media print{
+    body{background:#fff}header,.status,.steps,.panel:not(#printPanel),footer,button{display:none!important}
+    #printPanel{border:none;background:#fff}#printPanel h2,#printPanel .sub{display:none}
+    .printcard{box-shadow:none;margin:40px auto}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>📶 <span class="nfc">NFC</span> Review Card Writer</h1>
+  <p>Blank NFC card ko tap-to-review card banao — Google review, WhatsApp, website ya vCard. Free, no sign-up.</p>
+</header>
+
+<div class="wrap">
+  <div class="status"><span class="dot" id="nfcDot"></span><span id="nfcStatus">Checking NFC support…</span></div>
+
+  <div class="steps">
+    <div class="step" id="step1"><b>1</b>Link banao<br>(review / WhatsApp / site)</div>
+    <div class="step" id="step2"><b>2</b>“Write to Card” dabao</div>
+    <div class="step" id="step3"><b>3</b>Card phone ke peeche tap karo</div>
+  </div>
+
+  <!-- WRITE -->
+  <div class="panel">
+    <h2>✍️ Write to NFC Card</h2>
+    <p class="sub">Jo link chunoge, wahi card me likha jayega. Customer phone tap karega to wahi page khulega — QR scan ki zaroorat nahi.</p>
+
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-type="review">⭐ Google Review</button>
+      <button class="tab" data-type="whatsapp">💬 WhatsApp</button>
+      <button class="tab" data-type="website">🌐 Website</button>
+      <button class="tab" data-type="vcard">👤 vCard Contact</button>
+      <button class="tab" data-type="text">📝 Text</button>
+    </div>
+
+    <!-- Google review -->
+    <div class="form" id="form-review">
+      <label>Business ka Google Place ID</label>
+      <input id="placeId" placeholder="e.g. ChIJN1t_tDeuEmsRUsoyG83frY4" autocomplete="off">
+      <button class="small" id="findPlaceId" type="button">🔍 Apna Place ID kaise dhundhein?</button>
+      <div class="msg info hidden" id="placeHelp">1. Google par apni dukaan/business search karo → “Write a review” wala page kholo.
+2. Ya Google ka Place ID Finder use karo: <a href="https://developers.google.com/maps/documentation/javascript/examples/places-placeid-finder" target="_blank" rel="noopener">Place ID Finder</a> — map par apni dukaan search karo, Place ID dikh jayega.
+3. Wo ID upar paste karo, review link apne aap ban jayega.</div>
+      <label>Ya seedha apna review link paste karo (optional)</label>
+      <input id="reviewUrl" placeholder="https://g.page/r/…/review" autocomplete="off">
+    </div>
+
+    <!-- WhatsApp -->
+    <div class="form hidden" id="form-whatsapp">
+      <div class="row">
+        <div><label>WhatsApp number (country code ke saath)</label>
+        <input id="waNumber" placeholder="919876543210" inputmode="tel" autocomplete="off"></div>
+        <div><label>Pehla message (optional)</label>
+        <input id="waText" placeholder="Hello! Mujhe order karna hai" autocomplete="off"></div>
+      </div>
+    </div>
+
+    <!-- Website -->
+    <div class="form hidden" id="form-website">
+      <label>Website / page ka URL</label>
+      <input id="siteUrl" placeholder="https://yourshop.in" autocomplete="off">
+    </div>
+
+    <!-- vCard -->
+    <div class="form hidden" id="form-vcard">
+      <div class="row">
+        <div><label>Naam</label><input id="vcName" placeholder="Ramesh Kumar" autocomplete="off"></div>
+        <div><label>Phone</label><input id="vcPhone" placeholder="+91 98765 43210" autocomplete="off"></div>
+        <div><label>Business / Company</label><input id="vcOrg" placeholder="Ramesh General Store" autocomplete="off"></div>
+        <div><label>Email (optional)</label><input id="vcEmail" placeholder="shop@example.com" autocomplete="off"></div>
+      </div>
+    </div>
+
+    <!-- Text -->
+    <div class="form hidden" id="form-text">
+      <label>Card me likhne wala text</label>
+      <textarea id="plainText" placeholder="Wi-Fi password: shop1234"></textarea>
+    </div>
+
+    <label>Card me ye jayega:</label>
+    <div class="preview" id="payloadPreview"><span>Upar details bharo, link yahan dikhega…</span></div>
+
+    <button class="big" id="writeBtn">📶 Write to Card</button>
+    <div class="tap" id="writeTap"><div class="ring">📱</div><p>Ab blank NFC card ko phone ke <b>peeche</b> lagao…<br>Beep / vibration tak mat hatao.</p></div>
+    <div class="msg" id="writeMsg"></div>
+  </div>
+
+  <!-- READ -->
+  <div class="panel">
+    <h2>🔎 Read / Check Card</h2>
+    <p class="sub">Card me pehle se kya likha hai, check karo. Likhne ke baad test karne ke liye best hai.</p>
+    <button class="ghost" id="readBtn">📖 Read Card</button>
+    <div class="tap" id="readTap"><div class="ring">📱</div><p>Card ko phone ke peeche tap karo…</p></div>
+    <div class="msg" id="readMsg"></div>
+  </div>
+
+  <!-- PRINT QR CARD -->
+  <div class="panel" id="printPanel">
+    <h2>🖨️ QR Print Card (Backup)</h2>
+    <p class="sub">Har phone me NFC nahi hota. Wahi link ka QR card print karke counter par lagao — dono saath me best chalte hain.</p>
+    <div class="row">
+      <div><label>Business ka naam</label><input id="bizName" placeholder="Ramesh General Store" autocomplete="off"></div>
+      <div><label>Card par line</label><input id="bizLine" placeholder="Tap ya Scan karke review dein ⭐" autocomplete="off"></div>
+    </div>
+    <div class="cardprev">
+      <div class="printcard">
+        <div class="qr" id="qrBox"></div>
+        <div>
+          <h3 id="cardBiz">Your Business</h3>
+          <div class="stars">★★★★★</div>
+          <p id="cardLine">Tap ya Scan karke review dein</p>
+        </div>
+      </div>
+    </div>
+    <button class="ghost" id="printBtn">🖨️ Print Card</button>
+    <button class="ghost" id="downloadQrBtn">⬇️ Download QR PNG</button>
+  </div>
+
+  <!-- HELP -->
+  <div class="panel">
+    <h2>❓ Phone support &amp; help</h2>
+    <ul>
+      <li><b>Android + Chrome:</b> yahi page se seedha card likh sakte ho. NFC phone settings me ON rakho.</li>
+      <li><b>iPhone:</b> Safari/Web NFC iPhone par kaam nahi karta — Apple browser ko NFC write nahi karne deta. Free <b>“NFC Tools”</b> app (App Store) install karo → <b>Write</b> tab → <b>Add a record</b> → <b>URL</b> → upar banaya link paste karo → <b>Write</b> dabao → card iPhone ke upar wale hisse ke peeche lagao. iPhone XS aur uske baad ke model NFC padh/likh sakte hain. Link banane ke liye yahi page/PWA use karo, likhne ke liye app.</li>
+      <li><b>Windows / Mac laptop:</b> laptop me NFC writer hardware nahi hota, isliye browser se card nahi likhega. <b>USB NFC reader (ACR122U, lagbhag ₹1,500–2,500)</b> lagao aur repo ka <b>windows_nfc_writer.py</b> script chalao (<code>pip install nfcpy</code>), ya Android phone/APK use karo — wo sabse aasan hai.</li>
+      <li><b>Android app:</b> repo ke Releases se <b>NfcCardWriter-v1.0.apk</b> install karo — bina browser ke seedha app se card likho/padho.</li>
+      <li><b>Kaunsa card kharidein?</b> Blank <b>NTAG213 / NTAG215</b> PVC card ya sticker. India me bulk me ₹15–50/piece, single ₹150–200 ke aas-paas milta hai.</li>
+      <li><b>Card tap par kuch nahi hota?</b> Phone ka cover hatao, card phone ke upar wale hisse ke peeche lagao, NFC ON check karo. Kuch saste phone me NFC hota hi nahi — unke liye QR print card rakho.</li>
+      <li><b>Galti ho gayi?</b> Koi baat nahi — card dobara likh sakte ho, purana link replace ho jayega (jab tak card lock na kiya ho).</li>
+    </ul>
+  </div>
+</div>
+
+<footer>
+  Free open-source tool by <a href="https://github.com/CodyGuyIND" target="_blank" rel="noopener">CodyGuyIND</a> ·
+  Support via <a href="https://github.com/sponsors/CodyGuyIND" target="_blank" rel="noopener">GitHub Sponsors ❤️</a><br>
+  Card likhna tumhare phone me hota hai — koi data server par nahi jata.
+</footer>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let currentType = "review";
+let writing = false, reading = false;
+
+/* ---------- payload builders ---------- */
+function reviewLink() {
+  const direct = $("reviewUrl").value.trim();
+  if (direct) return direct;
+  const pid = $("placeId").value.trim();
+  if (!pid) return "";
+  return "https://search.google.com/local/writereview?placeid=" + encodeURIComponent(pid);
+}
+function buildPayload() {
+  switch (currentType) {
+    case "review": {
+      const url = reviewLink();
+      return url ? { kind: "url", data: url } : null;
+    }
+    case "whatsapp": {
+      const num = $("waNumber").value.replace(/[^0-9]/g, "");
+      if (!num) return null;
+      const text = $("waText").value.trim();
+      return { kind: "url", data: "https://wa.me/" + num + (text ? "?text=" + encodeURIComponent(text) : "") };
+    }
+    case "website": {
+      let url = $("siteUrl").value.trim();
+      if (!url) return null;
+      if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+      return { kind: "url", data: url };
+    }
+    case "vcard": {
+      const name = $("vcName").value.trim();
+      const phone = $("vcPhone").value.trim();
+      if (!name && !phone) return null;
+      const lines = ["BEGIN:VCARD", "VERSION:3.0"];
+      if (name) lines.push("FN:" + name);
+      if ($("vcOrg").value.trim()) lines.push("ORG:" + $("vcOrg").value.trim());
+      if (phone) lines.push("TEL;TYPE=CELL:" + phone);
+      if ($("vcEmail").value.trim()) lines.push("EMAIL:" + $("vcEmail").value.trim());
+      lines.push("END:VCARD");
+      return { kind: "vcard", data: lines.join("\n") };
+    }
+    case "text": {
+      const t = $("plainText").value.trim();
+      return t ? { kind: "text", data: t } : null;
+    }
+  }
+  return null;
+}
+function payloadUrlForQr() {
+  const p = buildPayload();
+  if (!p) return "";
+  return p.kind === "url" ? p.data : p.data;
+}
+
+/* ---------- preview + QR ---------- */
+let qrCanvas = null;
+function refresh() {
+  const p = buildPayload();
+  const prev = $("payloadPreview");
+  if (p) { prev.textContent = p.data; }
+  else { prev.innerHTML = "<span>Upar details bharo, link yahan dikhega…</span>"; }
+  $("step1").classList.toggle("active", !!p);
+  $("cardBiz").textContent = $("bizName").value.trim() || "Your Business";
+  $("cardLine").textContent = $("bizLine").value.trim() || "Tap ya Scan karke review dein";
+  const qrData = payloadUrlForQr() || "https://github.com/CodyGuyIND";
+  const box = $("qrBox");
+  box.innerHTML = "";
+  qrCanvas = document.createElement("canvas");
+  box.appendChild(qrCanvas);
+  if (window.QRCode && QRCode.toCanvas) {
+    QRCode.toCanvas(qrCanvas, qrData, { width: 236, margin: 1 }, function () {});
+  }
+}
+document.querySelectorAll("input,textarea").forEach(el => el.addEventListener("input", refresh));
+
+/* ---------- tabs ---------- */
+$("tabs").addEventListener("click", e => {
+  const btn = e.target.closest(".tab");
+  if (!btn) return;
+  currentType = btn.dataset.type;
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t === btn));
+  document.querySelectorAll(".form").forEach(f => f.classList.add("hidden"));
+  $("form-" + currentType).classList.remove("hidden");
+  refresh();
+});
+$("findPlaceId").addEventListener("click", () => $("placeHelp").classList.toggle("hidden"));
+
+/* ---------- NFC support status ---------- */
+const hasNFC = "NDEFReader" in window;
+(function status() {
+  const dot = $("nfcDot"), txt = $("nfcStatus");
+  if (hasNFC) {
+    dot.className = "dot ok";
+    txt.innerHTML = "<b>NFC ready hai.</b> Chrome (Android) se seedha card likh sakte ho. Phone settings me NFC ON rakho.";
+  } else if (/iPhone|iPad/i.test(navigator.userAgent)) {
+    dot.className = "dot warn";
+    txt.innerHTML = "<b>iPhone par browser se NFC nahi likhta.</b> Neeche help me diya free “NFC Tools” app use karo — link yahi page se bana lo.";
+  } else {
+    dot.className = "dot warn";
+    txt.innerHTML = "<b>Is browser me Web NFC nahi hai.</b> Android phone par Chrome kholo, ya neeche diya NFC Tools app wala tareeka use karo. Link + QR card yahan se ban jayega.";
+  }
+})();
+
+function showMsg(el, kind, text) { el.className = "msg " + kind; el.textContent = text; }
+function vibrate() { if (navigator.vibrate) navigator.vibrate([80, 40, 80]); }
+
+/* ---------- write ---------- */
+$("writeBtn").addEventListener("click", async () => {
+  const msg = $("writeMsg");
+  const p = buildPayload();
+  if (!p) { showMsg(msg, "err", "Pehle upar details bharo — card me likhne ke liye link/text chahiye."); return; }
+  if (!hasNFC) {
+    showMsg(msg, "err", "Is phone/browser me Web NFC nahi hai.\n\nTumhara link ready hai:\n" + p.data + "\n\nAndroid Chrome se ye page kholo, ya iPhone par free “NFC Tools” app me ye link paste karke card likho.");
+    return;
+  }
+  if (writing) return;
+  writing = true;
+  $("writeBtn").disabled = true;
+  $("writeTap").style.display = "block";
+  $("step2").classList.add("active"); $("step3").classList.add("active");
+  msg.className = "msg";
+  try {
+    const ndef = new NDEFReader();
+    let record;
+    if (p.kind === "url") record = { recordType: "url", data: p.data };
+    else if (p.kind === "vcard") record = { recordType: "mime", mediaType: "text/vcard", data: new TextEncoder().encode(p.data) };
+    else record = { recordType: "text", data: p.data };
+    await ndef.write({ records: [record] });
+    vibrate();
+    showMsg(msg, "ok", "✅ Card likh gaya!\n\nAb card ko kisi dusre phone se tap karke test karo. Agar link khul raha hai, card counter par lagane ke liye ready hai.\n\nLikha gaya: " + p.data);
+  } catch (err) {
+    let hint = "";
+    if (err && err.name === "NotAllowedError") hint = "\n\nNFC permission nahi mili. Phone settings me NFC ON karo aur page ko permission do.";
+    else if (err && err.name === "NotSupportedError") hint = "\n\nYe phone/card NFC write support nahi karta. NTAG213/215 blank card use karo.";
+    else if (err && /abort/i.test(err.name + err.message)) hint = "\n\nCard beech me hat gaya lagta hai. Dobara try karo, beep tak card lagaye rakho.";
+    showMsg(msg, "err", "❌ Card nahi likha gaya. " + (err && err.message ? err.message : err) + hint);
+  } finally {
+    writing = false;
+    $("writeBtn").disabled = false;
+    $("writeTap").style.display = "none";
+    $("step2").classList.remove("active"); $("step3").classList.remove("active");
+  }
+});
+
+/* ---------- read ---------- */
+$("readBtn").addEventListener("click", async () => {
+  const msg = $("readMsg");
+  if (!hasNFC) {
+    showMsg(msg, "err", "Is phone/browser me Web NFC nahi hai. Android Chrome se kholo, ya “NFC Tools” app se card padho.");
+    return;
+  }
+  if (reading) return;
+  reading = true;
+  $("readBtn").disabled = true;
+  $("readTap").style.display = "block";
+  msg.className = "msg";
+  try {
+    const ndef = new NDEFReader();
+    await ndef.scan();
+    showMsg(msg, "info", "Scanning… card ko phone ke peeche tap karo.");
+    ndef.onreading = event => {
+      vibrate();
+      const out = [];
+      for (const record of event.message.records) {
+        try {
+          if (record.recordType === "url" || record.recordType === "text") {
+            out.push("• " + record.recordType.toUpperCase() + ": " + new TextDecoder(record.encoding || "utf-8").decode(record.data));
+          } else if (record.recordType === "mime") {
+            out.push("• " + (record.mediaType || "mime") + ":\n" + new TextDecoder().decode(record.data));
+          } else {
+            out.push("• " + record.recordType + " record (" + (record.data ? record.data.byteLength : 0) + " bytes)");
+          }
+        } catch (e) { out.push("• " + record.recordType + " record (decode nahi hua)"); }
+      }
+      showMsg(msg, "ok", "✅ Card padh liya" + (event.serialNumber ? " (Serial: " + event.serialNumber + ")" : "") + ":\n\n" + (out.join("\n") || "Card khaali hai — kuch likha nahi hai."));
+      reading = false;
+      $("readBtn").disabled = false;
+      $("readTap").style.display = "none";
+    };
+    ndef.onreadingerror = () => {
+      showMsg(msg, "err", "❌ Card padha nahi gaya. Card ko phone ke peeche sahi jagah lagakar dobara try karo.");
+      reading = false;
+      $("readBtn").disabled = false;
+      $("readTap").style.display = "none";
+    };
+  } catch (err) {
+    showMsg(msg, "err", "❌ Scan shuru nahi hua. " + (err && err.message ? err.message : err) + "\n\nNFC ON hai ya nahi, check karo.");
+    reading = false;
+    $("readBtn").disabled = false;
+    $("readTap").style.display = "none";
+  }
+});
+
+/* ---------- print / download QR ---------- */
+$("printBtn").addEventListener("click", () => window.print());
+$("downloadQrBtn").addEventListener("click", () => {
+  if (!qrCanvas) return;
+  const a = document.createElement("a");
+  a.download = "review-qr.png";
+  a.href = qrCanvas.toDataURL("image/png");
+  a.click();
+});
+
+refresh();
+
+/* ---------- PWA: installable + offline shell ---------- */
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}
+let deferredInstall = null;
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  deferredInstall = e;
+  const btn = document.createElement("button");
+  btn.className = "big";
+  btn.textContent = "📲 Install App (Home Screen par lagao)";
+  btn.addEventListener("click", async () => {
+    if (!deferredInstall) return;
+    deferredInstall.prompt();
+    await deferredInstall.userChoice;
+    deferredInstall = null;
+    btn.remove();
+  });
+  document.querySelector(".wrap").prepend(btn);
+});
+</script>
+</body>
+</html>
