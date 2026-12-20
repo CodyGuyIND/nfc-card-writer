@@ -4,6 +4,13 @@ Blank NFC card ko **tap-to-review card** banao — customer phone tap kare, seed
 
 **Free, no sign-up.** Card likhna tumhare phone/computer me hota hai — koi data server par nahi jata.
 
+## ▶ Watch the tutorial
+
+
+
+https://github.com/user-attachments/assets/736b490d-c76e-4d91-9501-5377f7825398
+
+
 ## Kaunsa tareeka kis ke liye? (Platform table)
 
 | Platform | Card likh sakte ho? | Kya chahiye |
